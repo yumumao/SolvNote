@@ -8,6 +8,7 @@ import {Badge} from "@/components/ui/badge";
 import {apiClient, ApiError} from "@/lib/api-client";
 import type {AdminUser} from "@/types/api";
 import {AIAccessPanel} from "@/components/ai-access-panel";
+import {SolvingNote, SolvingSummary} from "./solving-summary";
 
 type ExpirationDays = 7 | 30 | null;
 type LifetimeChoice = "7" | "30" | "permanent";
@@ -46,7 +47,7 @@ const copy = {
         selfDenied: "This action is not allowed on your own administrator account.", turnstile: "Turnstile is not configured. Login and registration remain unavailable until it is configured.",
         createUser: "Create user", name: "Name", email: "Email", role: "Role", user: "User", admin: "Administrator", accountLifetime: "Account lifetime",
         permanent: "Permanent", seven: "7 days", thirty: "30 days", unchanged: "Keep current expiry", saveUser: "Save user", noUsers: "No users.",
-        active: "Active", disabled: "Disabled", expired: "Expired", expires: "Expires", created: "Created", forceChange: "Password change required", counts: "Errors / practices",
+        active: "Active", disabled: "Disabled", expired: "Expired", expires: "Expires", created: "Created", forceChange: "Password change required", counts: "Notebook entries / practice submissions",
         disableUser: "Disable user", enableUser: "Enable user", deleteUser: "Delete user", resetPassword: "Reset password",
         confirmDisable: "Change this user's active status? Existing sessions will be revoked:",
         confirmDelete: "Delete this user and their data permanently? This cannot be undone:",
@@ -71,7 +72,7 @@ const copy = {
         selfDenied: "不能对自己的管理员账号执行此操作。", turnstile: "Turnstile尚未配置，完成配置前登录和注册均不可用。",
         createUser: "创建用户", name: "姓名", email: "邮箱", role: "角色", user: "用户", admin: "管理员", accountLifetime: "账号有效期",
         permanent: "永久", seven: "7天", thirty: "30天", unchanged: "保持当前到期时间", saveUser: "保存用户", noUsers: "暂无用户。",
-        active: "启用", disabled: "停用", expired: "已到期", expires: "到期时间", created: "创建时间", forceChange: "需要修改密码", counts: "错题 / 练习",
+        active: "启用", disabled: "停用", expired: "已到期", expires: "到期时间", created: "创建时间", forceChange: "需要修改密码", counts: "错题收录 / 练习提交",
         disableUser: "停用用户", enableUser: "启用用户", deleteUser: "删除用户", resetPassword: "重置密码",
         confirmDisable: "确认更改此用户的启停状态？现有会话将失效：",
         confirmDelete: "确认永久删除此用户及其数据？此操作无法撤销：",
@@ -155,6 +156,7 @@ function UserCard({user, c, language, busy, self, run, now, aiExpanded, aiPanelI
             <div className="min-w-0"><h4 className="break-words font-medium">{user.name || user.email}</h4><p className="break-all text-sm text-muted-foreground">{user.email}</p></div>
             <div className="flex flex-wrap gap-2"><Badge variant={user.isActive ? "secondary" : "destructive"}>{user.isActive ? c.active : c.disabled}</Badge>{expired && <Badge variant="destructive">{c.expired}</Badge>}{user.mustChangePassword && <Badge variant="outline">{c.forceChange}</Badge>}</div>
         </div>
+        {user.solving && <SolvingSummary stats={user.solving}/>}
         <div className="space-y-1 text-sm text-muted-foreground"><p>{c.expires}: {user.expiresAt ? dateLabel(user.expiresAt, language) : c.permanent}</p><p>{c.created}: {dateLabel(user.createdAt, language)}</p>{user._count && <p>{c.counts}: {user._count.errorItems} / {user._count.practiceRecords}</p>}</div>
         <form onSubmit={save}><fieldset disabled={busy || self} className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm">{c.role}<select aria-label={c.role} disabled={busy || self} className={inputClass} value={role} onChange={e => setRole(e.target.value as "user" | "admin")}><RoleOptions c={c}/></select></label>
@@ -313,6 +315,7 @@ export function UserManagement() {
         {snapshot && <>
             <CreateUser key={`create-${version}`} c={c} busy={busy} run={run}/>
             <p className="text-sm text-muted-foreground">{c.userNote}</p>
+            <SolvingNote/>
             {!snapshot.users.length && <p>{c.noUsers}</p>}
             <div className="grid items-start gap-4 lg:grid-cols-2">{snapshot.users.map(user => <UserCard key={`${user.id}-${version}`} user={user} c={c} language={language} busy={busy} self={user.id === session?.user?.id} run={run} now={snapshot.loadedAt} aiExpanded={aiUserId === user.id} aiPanelId={aiPanelId} onAiAccess={() => setAiUserId(current => current === user.id ? null : user.id)}/>)}</div>
             {aiUser && <section ref={aiPanelRef} id={aiPanelId} tabIndex={-1} aria-label={`${c.aiAccess}: ${aiUser.email}`} className={panelClass}>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { adminSolvingStats } from "@/lib/solving-records/admin"
 import { requireAdmin } from "@/lib/auth-utils"
 import { forbidden, notFound, internalError } from "@/lib/api-errors"
 import { createLogger } from "@/lib/logger"
@@ -122,7 +123,9 @@ export async function GET(
             take: 20
         })
 
+        const { byUser } = await adminSolvingStats([id])
         return NextResponse.json({
+            solving: byUser.get(id),
             user,
             notebooks: notebooks.map(nb => ({
                 id: nb.id,
@@ -143,7 +146,7 @@ export async function GET(
                 createdAt: item.createdAt,
                 subject: item.subject,
             })),
-        })
+        }, { headers: { "Cache-Control": "no-store" } })
     } catch (error) {
         logger.error({ error, userId: id }, 'Error fetching user detail');
         return internalError("Failed to fetch user detail")

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { adminSolvingStats } from "@/lib/solving-records/admin"
 import { requireAdmin } from "@/lib/auth-utils"
 import { forbidden, internalError } from "@/lib/api-errors"
 import { createLogger } from "@/lib/logger"
@@ -112,9 +113,11 @@ export async function GET() {
             mastered: masteryStats.find(m => m.masteryLevel === 2)?._count.id || 0,
         }
 
+        const { byUser, overall } = await adminSolvingStats(userStats.map(user => user.id))
         return NextResponse.json({
             overview: {
                 totalUsers,
+                solving: overall,
                 totalErrorItems,
                 totalPracticeRecords,
                 totalSubjects,
@@ -128,6 +131,7 @@ export async function GET() {
                 createdAt: u.createdAt,
                 educationStage: u.educationStage,
                 enrollmentYear: u.enrollmentYear,
+                solving: byUser.get(u.id),
                 errorCount: u._count.errorItems,
                 practiceCount: u._count.practiceRecords,
                 notebookCount: u._count.subjects,
@@ -138,7 +142,7 @@ export async function GET() {
             })),
             dailyTrend,
             masteryDistribution,
-        })
+        }, { headers: { "Cache-Control": "no-store" } })
     } catch (error) {
         logger.error({ error }, 'Error fetching dashboard data');
         return internalError("Failed to fetch dashboard data")

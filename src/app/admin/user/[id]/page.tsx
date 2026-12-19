@@ -1,48 +1,22 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useSession } from "next-auth/react";
 import { useRouter, useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { apiClient } from "@/lib/api-client";
+import { useAdminStats } from "@/components/admin/use-admin-stats";
 import { Loader2, ArrowLeft, User, BookOpen, PenTool, Layers, Calendar, Tag, CheckCircle, Clock, AlertCircle, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AdminUserDetail } from "@/types/api";
+import { SolvingNote, SolvingSummary } from "@/components/admin/solving-summary";
 
 export default function AdminUserDetailPage() {
-    const { data: session, status } = useSession()
     const router = useRouter()
     const params = useParams()
     const { t } = useLanguage()
-    const [data, setData] = useState<AdminUserDetail | null>(null)
-    const [loading, setLoading] = useState(true)
+    const { data, loading, retry } = useAdminStats<AdminUserDetail>(`/api/admin/users/${encodeURIComponent(params.id as string)}/detail`)
 
-    const userId = params.id as string
-
-    const fetchData = useCallback(async () => {
-        setLoading(true)
-        try {
-            const result = await apiClient.get<AdminUserDetail>(`/api/admin/users/${userId}/detail`)
-            setData(result)
-        } catch (error) {
-            console.error("Failed to fetch user detail", error)
-        } finally {
-            setLoading(false)
-        }
-    }, [userId])
-
-    useEffect(() => {
-        if (status === "loading") return
-        if (!session?.user || (session.user as any).role !== "admin") {
-            router.push("/")
-            return
-        }
-        fetchData()
-    }, [session, status, router, fetchData])
-
-    if (status === "loading" || loading) {
+    if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -54,7 +28,7 @@ export default function AdminUserDetailPage() {
         return (
             <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
                 <p className="text-muted-foreground">{t.common?.error || "加载失败"}</p>
-                <Button onClick={fetchData}>重试</Button>
+                <Button onClick={retry}>{t.admin?.dashboard?.retry || "重试"}</Button>
             </div>
         )
     }
@@ -89,6 +63,11 @@ export default function AdminUserDetailPage() {
                         {data.user.isActive ? (t.admin?.active || "启用") : (t.admin?.disabled || "禁用")}
                     </Badge>
                 </div>
+            </div>
+
+            <div className="space-y-2">
+                <SolvingSummary stats={data.solving} />
+                <SolvingNote />
             </div>
 
             {/* Stats Cards */}

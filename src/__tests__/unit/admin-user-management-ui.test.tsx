@@ -65,6 +65,21 @@ describe("admin user management contracts", () => {
     it("loads only the dedicated safe APIs, never legacy settings", async () => {
         await render(); expect(mocks.get.mock.calls.map(c => c[0]).sort()).toEqual(["/api/admin/invites", "/api/admin/registration", "/api/admin/users"]);
     });
+    it("shows solving separately from notebook and practice, and refreshes the counters", async () => {
+        mocks.language = "zh";
+        Object.assign(users[0], {solving: {total: 7, completed: 5, aiCalls: 11, lastSubmittedAt: "2026-02-03T16:05:00Z"}});
+        await render();
+        const card = () => section(`用户 ${baseUser.email}`);
+        expect(card().textContent).toContain("解题记录7");
+        expect(card().textContent).toContain("已完成5");
+        expect(card().textContent).toContain("AI调用11");
+        expect(card().textContent).toContain("2026-02-04 00:05");
+        expect(card().textContent).toContain("2 / 3");
+        Object.assign(users[0], {solving: {total: 0, completed: 0, aiCalls: 0, lastSubmittedAt: null}});
+        await click("刷新");
+        expect(card().textContent).toContain("解题记录0");
+        expect(card().textContent).toContain("暂无记录");
+    });
     it("renders safe users without optional counts and shows permanent expiry", async () => {
         delete users[0]._count; await render(); expect(host.textContent).toContain(baseUser.email); expect(host.textContent).toContain("Permanent");
     });

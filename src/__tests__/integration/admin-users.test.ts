@@ -3,6 +3,7 @@ import {beforeEach,it,expect,vi} from "vitest";
 const m=vi.hoisted(()=>({session:vi.fn(),live:vi.fn(),list:vi.fn(),create:vi.fn(),update:vi.fn(),remove:vi.fn(),reset:vi.fn()}));
 vi.mock("next-auth",()=>({getServerSession:m.session}));
 vi.mock("@/lib/auth",()=>({authOptions:{}}));
+vi.mock("@/lib/solving-records/admin", () => ({adminSolvingStats: async () => ({byUser: new Map()})}));
 vi.mock("@/lib/prisma",()=>({prisma:{user:{findUnique:m.live,findMany:m.list}}}));
 vi.mock("@/lib/user-management/rate-limit",()=>({consumeAuthLimit:async()=>true}));
 vi.mock("@/lib/user-management/users",()=>({createManagedUser:m.create,updateManagedUser:m.update,deleteManagedUser:m.remove,resetManagedPassword:m.reset}));

@@ -1,18 +1,19 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useSession } from "next-auth/react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { apiClient } from "@/lib/api-client";
+import { useAdminStats } from "@/components/admin/use-admin-stats";
 import { Loader2, Users, BookOpen, PenTool, Layers, TrendingUp, CheckCircle, Clock, AlertCircle, ChevronDown, ChevronUp, Eye, BarChart3, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LastSubmission, SolvingNote, SolvingSummary, solvingLabels } from "@/components/admin/solving-summary";
 import { AdminDashboardData, AdminUserStats } from "@/types/api";
 
-function OverviewCards({ data, t }: { data: AdminDashboardData; t: any }) {
+type DashboardProps = { data: AdminDashboardData; t: ReturnType<typeof useLanguage>["t"] }
+
+function OverviewCards({ data, t }: DashboardProps) {
     const cards = [
         {
             title: t.admin?.dashboard?.totalUsers || "总用户数",
@@ -63,7 +64,7 @@ function OverviewCards({ data, t }: { data: AdminDashboardData; t: any }) {
     )
 }
 
-function DailyTrendChart({ data, t }: { data: AdminDashboardData; t: any }) {
+function DailyTrendChart({ data, t }: DashboardProps) {
     const maxCount = Math.max(...data.dailyTrend.map(d => d.count), 1)
 
     return (
@@ -99,7 +100,7 @@ function DailyTrendChart({ data, t }: { data: AdminDashboardData; t: any }) {
     )
 }
 
-function SubjectDistributionChart({ data, t }: { data: AdminDashboardData; t: any }) {
+function SubjectDistributionChart({ data, t }: DashboardProps) {
     const total = data.subjectDistribution.reduce((sum, s) => sum + s.count, 0)
     const colors = [
         "bg-blue-500", "bg-green-500", "bg-orange-500", "bg-purple-500",
@@ -145,7 +146,7 @@ function SubjectDistributionChart({ data, t }: { data: AdminDashboardData; t: an
     )
 }
 
-function MasteryDistributionCard({ data, t }: { data: AdminDashboardData; t: any }) {
+function MasteryDistributionCard({ data, t }: DashboardProps) {
     const total = data.masteryDistribution.new + data.masteryDistribution.reviewing + data.masteryDistribution.mastered
     const items = [
         { key: "new", label: t.admin?.dashboard?.masteryNew || "未掌握", count: data.masteryDistribution.new, icon: AlertCircle, color: "text-red-500", bg: "bg-red-500" },
@@ -196,18 +197,23 @@ function MasteryDistributionCard({ data, t }: { data: AdminDashboardData; t: any
 }
 
 function UserTable({ users, onViewDetail }: { users: AdminUserStats[]; onViewDetail: (userId: string) => void }) {
-    const { t } = useLanguage()
+    const { t, language } = useLanguage()
+    const labels = solvingLabels[language]
     const [expandedId, setExpandedId] = useState<string | null>(null)
 
     return (
         <div className="space-y-3">
             {/* 桌面端表格 */}
-            <div className="hidden md:block border rounded-lg overflow-hidden">
-                <table className="w-full text-sm">
+            <div className="hidden md:block border rounded-lg overflow-x-auto">
+                <table className="w-full text-sm whitespace-nowrap">
                     <thead className="bg-muted/50">
                         <tr>
                             <th className="text-left p-3 font-medium">{t.admin?.dashboard?.userName || "用户名"}</th>
                             <th className="text-left p-3 font-medium">{t.admin?.dashboard?.email || "邮箱"}</th>
+                            <th className="text-center p-3 font-medium">{labels.total}</th>
+                            <th className="text-center p-3 font-medium">{labels.completed}</th>
+                            <th className="text-center p-3 font-medium">{labels.aiCalls}</th>
+                            <th className="text-center p-3 font-medium">{labels.last}</th>
                             <th className="text-center p-3 font-medium">{t.admin?.dashboard?.notebooks || "错题本"}</th>
                             <th className="text-center p-3 font-medium">{t.admin?.dashboard?.errors || "错题"}</th>
                             <th className="text-center p-3 font-medium">{t.admin?.dashboard?.practice || "练习"}</th>
@@ -228,6 +234,10 @@ function UserTable({ users, onViewDetail }: { users: AdminUserStats[]; onViewDet
                                     </div>
                                 </td>
                                 <td className="p-3 text-muted-foreground">{user.email}</td>
+                                <td className="p-3 text-center font-semibold">{user.solving.total}</td>
+                                <td className="p-3 text-center">{user.solving.completed}</td>
+                                <td className="p-3 text-center">{user.solving.aiCalls}</td>
+                                <td className="p-3 text-center text-xs"><LastSubmission at={user.solving.lastSubmittedAt} /></td>
                                 <td className="p-3 text-center">{user.notebookCount}</td>
                                 <td className="p-3 text-center font-medium">{user.errorCount}</td>
                                 <td className="p-3 text-center">{user.practiceCount}</td>
@@ -286,6 +296,7 @@ function UserTable({ users, onViewDetail }: { users: AdminUserStats[]; onViewDet
                             </div>
                             {expandedId === user.id && (
                                 <div className="mt-3 pt-3 border-t grid grid-cols-3 gap-3 text-center">
+                                    <div className="col-span-3"><SolvingSummary stats={user.solving} /></div>
                                     <div>
                                         <div className="text-lg font-bold">{user.notebookCount}</div>
                                         <div className="text-xs text-muted-foreground">{t.admin?.dashboard?.notebooks || "错题本"}</div>
@@ -324,34 +335,11 @@ function UserTable({ users, onViewDetail }: { users: AdminUserStats[]; onViewDet
 }
 
 export default function AdminPage() {
-    const { data: session, status } = useSession()
     const router = useRouter()
     const { t } = useLanguage()
-    const [data, setData] = useState<AdminDashboardData | null>(null)
-    const [loading, setLoading] = useState(true)
+    const { data, loading, retry } = useAdminStats<AdminDashboardData>("/api/admin/dashboard")
 
-    const fetchData = useCallback(async () => {
-        setLoading(true)
-        try {
-            const result = await apiClient.get<AdminDashboardData>("/api/admin/dashboard")
-            setData(result)
-        } catch (error) {
-            console.error("Failed to fetch dashboard data", error)
-        } finally {
-            setLoading(false)
-        }
-    }, [])
-
-    useEffect(() => {
-        if (status === "loading") return
-        if (!session?.user || (session.user as any).role !== "admin") {
-            router.push("/")
-            return
-        }
-        fetchData()
-    }, [session, status, router, fetchData])
-
-    if (status === "loading" || loading) {
+    if (loading) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -363,7 +351,7 @@ export default function AdminPage() {
         return (
             <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
                 <p className="text-muted-foreground">{t.common?.error || "加载失败"}</p>
-                <Button onClick={fetchData}>{t.admin?.dashboard?.retry || "重试"}</Button>
+                <Button onClick={retry}>{t.admin?.dashboard?.retry || "重试"}</Button>
             </div>
         )
     }
@@ -379,7 +367,7 @@ export default function AdminPage() {
                 <div>
                     <h1 className="text-2xl font-bold">{t.admin?.dashboard?.title || "管理员仪表盘"}</h1>
                     <p className="text-sm text-muted-foreground">
-                        {t.admin?.dashboard?.subtitle || "查看全站用户和错题统计"}
+                        {t.admin?.dashboard?.subtitle || "查看全站解题、错题收录和练习统计"}
                     </p>
                 </div>
             </div>
@@ -388,6 +376,10 @@ export default function AdminPage() {
             <a href="/admin/announcements" className="inline-block rounded-md border px-4 py-2 text-sm underline">{t.broadcast?.manage || "Announcement management"}</a>
 
             {/* Overview Cards */}
+            <div className="space-y-2">
+                <SolvingSummary stats={data.overview.solving} />
+                <SolvingNote />
+            </div>
             <OverviewCards data={data} t={t} />
 
             {/* Charts Row */}
@@ -407,7 +399,7 @@ export default function AdminPage() {
                         {t.admin?.dashboard?.userList || "用户列表"}
                     </CardTitle>
                     <CardDescription>
-                        {t.admin?.dashboard?.userListDesc || "所有注册用户的错题录入情况"}
+                        {t.admin?.dashboard?.userListDesc || "各用户的解题记录、错题收录和练习提交情况"}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

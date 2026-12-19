@@ -165,7 +165,15 @@ export interface TagSuggestionsResponse {
     suggestions: string[];
 }
 
+export interface AdminSolvingStats {
+    total: number;
+    completed: number;
+    aiCalls: number;
+    lastSubmittedAt: string | null;
+}
+
 export interface AdminUser extends UserProfile {
+    solving?: AdminSolvingStats;
     role: "user" | "admin";
     expiresAt: string | null;
     mustChangePassword: boolean;
@@ -182,6 +190,7 @@ export interface AdminDashboardData {
         totalUsers: number;
         totalErrorItems: number;
         totalPracticeRecords: number;
+        solving: AdminSolvingStats;
         totalSubjects: number;
     };
     userStats: AdminUserStats[];
@@ -195,6 +204,7 @@ export interface AdminDashboardData {
 }
 
 export interface AdminUserStats {
+    solving: AdminSolvingStats;
     id: string;
     name: string | null;
     email: string;
@@ -209,6 +219,7 @@ export interface AdminUserStats {
 }
 
 export interface AdminUserDetail {
+    solving: AdminSolvingStats;
     user: {
         id: string;
         name: string | null;

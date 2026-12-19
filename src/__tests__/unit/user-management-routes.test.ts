@@ -4,6 +4,7 @@ const m=vi.hoisted(()=>({admin:vi.fn(),list:vi.fn(),create:vi.fn(),register:vi.f
 vi.mock("@/lib/prisma",()=>({prisma:{user:{findMany:m.list}}}));
 vi.mock("@/lib/ai-access",async importOriginal=>({...await importOriginal<typeof import("@/lib/ai-access")>(),requireAdmin:m.admin}));
 vi.mock("@/lib/auth",()=>({authOptions:{}}));
+vi.mock("@/lib/solving-records/admin", () => ({adminSolvingStats: async () => ({byUser: new Map()})}));
 vi.mock("@/lib/user-management/rate-limit",()=>({consumeAuthLimit:async()=>true,requestIp:()=>undefined}));
 vi.mock("@/lib/user-management/users",()=>({createManagedUser:m.create}));
 vi.mock("@/lib/user-management/registration",()=>({registerUser:m.register}));
